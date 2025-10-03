@@ -1,0 +1,83 @@
+version: "3.9"
+services:
+  pg:
+    image: pgvector/pgvector:pg16
+    container_name: rag_pg
+    environment:
+      POSTGRES_USER: rag
+      POSTGRES_PASSWORD: ragpw
+      POSTGRES_DB: ragdb
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./pgdata:/var/lib/postgresql/data
+      - ./db_init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rag -d ragdb"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: rag_ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ./ollama:/root/.ollama
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:11434/api/tags"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  app:
+    build:
+      context: ./app
+    container_name: rag_app
+    environment:
+      # Use internal Docker service hostnames so app talks to containers on the same compose network
+      DB_DSN: postgresql://rag:ragpw@pg:5432/ragdb
+      OLLAMA_URL: http://ollama:11434/api/generate
+      LLM_MODEL: qwen2.5:7b-instruct
+      RERANK_MODEL: BAAI/bge-reranker-base
+      EMB_MODEL_NAME: BAAI/bge-m3
+      TSV_LANG: simple          # turkish de kullanabilirsin
+    depends_on:
+      pg:
+        condition: service_healthy
+      # Note: ollama healthcheck in the upstream image may rely on 'curl' which
+      # is not present; avoid blocking app startup on that unreliable healthcheck.
+    ports:
+      - "5080:5080"
+    volumes:
+      - ./app/models:/models   # (opsiyonel) model cache için
+    command: [ "uvicorn", "app:app", "--host", "0.0.0.0", "--port", "5080" ]
+
+  # Tek seferlik indeksleme job'ı. Çalıştırmak için:
+  #   docker compose run --rm indexer
+  indexer:
+    build:
+      context: ./app
+    container_name: rag_indexer
+    environment:
+      DB_DSN: postgresql://rag:ragpw@pg:5432/ragdb
+      EMB_MODEL_NAME: BAAI/bge-m3
+      TSV_LANG: simple
+      INDEX_FOLDER: /data
+    depends_on:
+      pg:
+        condition: service_healthy
+    volumes:
+      - ./tfs_wiki_export:/data:ro
+      - ./app/models:/models
+    entrypoint: ["python", "indexer.py", "--folder", "/data", "--lang", "simple"]
+
+  adminer:
+    image: adminer:latest
+    container_name: rag_adminer
+    depends_on:
+      pg:
+        condition: service_healthy
+    ports:
+      - "8080:8080"

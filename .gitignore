@@ -1,0 +1,10 @@
+mcp/node_modules/*
+app/models/*
+pgdata/*
+__pycache__/
+*.pyc
+.env
+.venv/
+.DS_Store
+ollama/*
+app/.env.tfs

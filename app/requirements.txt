@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+psycopg2-binary
+pydantic
+SQLAlchemy
+markdown-it-py
+transformers
+torch
+sentencepiece
+onnxruntime
+requests

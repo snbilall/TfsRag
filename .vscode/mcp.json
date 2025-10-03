@@ -1,0 +1,10 @@
+{
+	"servers": {
+		"tfs-mcp": {
+			"type": "stdio",
+			"command": "node",
+			"args": ["C:\\\\Users\\\\senab\\\\workspace\\\\Rag\\\\mcp\\\\server.mjs"]
+		}
+	},
+	"inputs": []
+}
